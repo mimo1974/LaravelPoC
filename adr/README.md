@@ -12,6 +12,7 @@ Status of all: **Accepted** (2026-12-07).
 | [0006](0006-authentication.md) | OAuth2 login |
 | [0007](0007-async-messaging.md) | RabbitMQ and workers |
 | [0008](0008-sessions-cache.md) | Sessions, cache, Redis |
+| [0009](0009-local-https.md) | Local HTTPS (Caddy) |
 
 Implementation order: 0002 → 0003/0004 → 0005/0006 → 0007.
 

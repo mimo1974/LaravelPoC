@@ -7,12 +7,21 @@ x-app: &app
 services:
   app:
     <<: *app
-    ports:
-      - "127.0.0.1:8000:8080"
     depends_on:
       db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2.11
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
         condition: service_healthy
 
   worker:
@@ -66,3 +75,4 @@ services:
 volumes:
   db-data:
   rabbitmq-data:
+  caddy-data:

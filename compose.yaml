@@ -51,6 +51,8 @@ services:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       retries: 20
+    ports:
+      - "127.0.0.1:3306:3306"
 
   rabbitmq:
     image: rabbitmq:4.3-management

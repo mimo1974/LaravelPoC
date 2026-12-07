@@ -6,11 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Notifications\WelcomeNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Contracts\User as ProviderUser;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirectResponse;
@@ -64,7 +66,7 @@ class SocialAuthController extends Controller
         }
 
         try {
-            return DB::transaction(function () use ($identity, $providerUser): User {
+            $user = DB::transaction(function () use ($identity, $providerUser): User {
                 $user = User::create([
                     'name' => $providerUser->getName() ?: $providerUser->getNickname() ?: 'User',
                     'email' => $providerUser->getEmail(),
@@ -76,6 +78,26 @@ class SocialAuthController extends Controller
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent callback created the same identity first.
             return $existing() ?? throw $e;
+        }
+
+        $this->sendWelcome($user);
+
+        return $user;
+    }
+
+    private function sendWelcome(User $user): void
+    {
+        if (! $user->email) {
+            Log::info('No welcome mail: provider returned no email.', ['user_id' => $user->id]);
+
+            return;
+        }
+
+        try {
+            $user->notify(new WelcomeNotification);
+        } catch (Throwable $e) {
+            // A broker outage must not block the login.
+            report($e);
         }
     }
 

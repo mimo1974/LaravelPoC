@@ -39,13 +39,13 @@ class WelcomeNotificationTest extends TestCase
     public function test_not_sent_without_email(): void
     {
         Notification::fake();
-        Log::spy();
+        $log = Log::spy();
         $this->fakeUser(null);
 
         $this->get('/auth/github/callback')->assertRedirect('/dashboard');
 
         Notification::assertNothingSent();
-        Log::shouldHaveReceived('info')->once();
+        $log->shouldHaveReceived('info')->once();
     }
 
     public function test_login_survives_broker_failure(): void

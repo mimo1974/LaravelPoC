@@ -22,6 +22,7 @@ class SocialLoginTest extends TestCase
         $this->withoutVite();
     }
 
+    /** @param  array<string, mixed>  $attributes */
     private function fakeUser(string $provider, array $attributes = []): void
     {
         Socialite::fake($provider, (new SocialiteUser)->map([

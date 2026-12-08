@@ -58,7 +58,8 @@ class SocialAuthController extends Controller
 
     private function findOrCreateUser(string $provider, ProviderUser $providerUser): User
     {
-        $identity = ['provider' => $provider, 'provider_user_id' => $providerUser->getId()];
+        // GitHub returns an int; Socialite's @return string is not enforced.
+        $identity = ['provider' => $provider, 'provider_user_id' => (string) $providerUser->getId()];
         $existing = fn (): ?User => SocialAccount::where($identity)->first()?->user;
 
         if ($user = $existing()) {

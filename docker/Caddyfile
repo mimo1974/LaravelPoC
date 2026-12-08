@@ -1,0 +1,10 @@
+# Local HTTPS with Caddy's own CA (Facebook login needs https).
+{
+	# Java clients (PhpStorm HTTP Client) send no SNI for "localhost".
+	default_sni localhost
+}
+
+https://localhost:8000 {
+	tls internal
+	reverse_proxy app:8080
+}

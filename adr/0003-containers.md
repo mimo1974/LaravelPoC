@@ -10,7 +10,7 @@ App image: `serversideup/php:8.5-fpm-nginx` with Laravel 13 installed inside it 
 
 | Service | Image | Purpose |
 |---------|-------|---------|
-| `app` | own | HTTP, host port 8000 |
+| `app` | own | HTTP, internal only (TLS in front, 0009) |
 | `worker` | same as `app` | queue consumer, scalable |
 | `db` | MariaDB (0004) | data, named volume |
 | `mailpit` | `axllent/mailpit` | catches dev mail, UI on 8025 |

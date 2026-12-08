@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: Code style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: sockets, bcmath
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: PHP syntax
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l > /dev/null
+      - name: Pint
+        run: vendor/bin/pint --test
+
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: sockets, bcmath
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+
+  tests:
+    name: PHPUnit
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:12.3
+        env:
+          # Throwaway credentials for the CI database only.
+          MARIADB_DATABASE: app_test
+          MARIADB_USER: app
+          MARIADB_PASSWORD: ci-only
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: app
+      DB_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: sockets, bcmath, pdo_mysql, pcntl
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Build assets
+        run: npm ci --ignore-scripts && npm run build
+      - name: Create .env
+        run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test

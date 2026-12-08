@@ -1,0 +1,114 @@
+### Requests for doc/openapi.yaml (PhpStorm HTTP Client). Start the stack first: docker compose up -d
+# /auth/* is limited to 10 requests per minute.
+@host = https://localhost:8000
+
+### Landing page
+GET {{host}}/
+
+> {%
+    client.test("200 with login links", () => {
+        client.assert(response.status === 200);
+        client.assert(response.body.includes("/auth/google/redirect"));
+    });
+%}
+
+### Health check
+GET {{host}}/up
+
+> {% client.test("200", () => client.assert(response.status === 200)); %}
+
+### Start Google login
+# @no-redirect
+GET {{host}}/auth/google/redirect
+
+> {%
+    client.test("redirects to Google", () => {
+        client.assert(response.status === 302);
+        client.assert(response.headers.valueOf("Location").startsWith("https://accounts.google.com/"));
+    });
+%}
+
+### Start GitHub login
+# @no-redirect
+GET {{host}}/auth/github/redirect
+
+> {%
+    client.test("redirects to GitHub", () => {
+        client.assert(response.status === 302);
+        client.assert(response.headers.valueOf("Location").startsWith("https://github.com/login/oauth/authorize"));
+    });
+%}
+
+### Start Facebook login
+# @no-redirect
+GET {{host}}/auth/facebook/redirect
+
+> {%
+    client.test("redirects to Facebook", () => {
+        client.assert(response.status === 302);
+        client.assert(response.headers.valueOf("Location").startsWith("https://www.facebook.com/"));
+    });
+%}
+
+### Unknown provider
+GET {{host}}/auth/myspace/redirect
+
+> {% client.test("404", () => client.assert(response.status === 404)); %}
+
+### Cancelled consent
+# @no-redirect
+GET {{host}}/auth/github/callback?error=access_denied
+
+> {%
+    client.test("back to the landing page", () => {
+        client.assert(response.status === 302);
+        client.assert(response.headers.valueOf("Location") === "https://localhost:8000");
+    });
+%}
+
+### Dashboard as guest
+# @no-redirect
+# @no-cookie-jar
+GET {{host}}/dashboard
+
+> {% client.test("302", () => client.assert(response.status === 302)); %}
+
+### Logout without CSRF token
+# @no-redirect
+# @no-cookie-jar
+POST {{host}}/logout
+
+> {% client.test("419", () => client.assert(response.status === 419)); %}
+
+### Logged-in requests
+# A real login needs a browser. Afterwards copy the value of the "laravel-session" cookie
+# (DevTools > Application > Cookies) into doc/http-client.private.env.json (gitignored):
+#   { "dev": { "session": "<value>" } }
+# and select the "dev" environment. Run the two requests below in order.
+
+### Dashboard as user
+# @no-redirect
+# @no-cookie-jar
+GET {{host}}/dashboard
+Cookie: laravel-session={{session}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200));
+    const token = response.status === 200 && response.body.match(/name="_token" value="([^"]+)"/);
+    if (token) {
+        client.global.set("csrf", token[1]);
+    }
+
+    client.log(client.global.get("csrf"));
+%}
+
+### Logout (ends the browser session too)
+# @no-redirect
+# @no-cookie-jar
+POST {{host}}/logout
+Cookie: laravel-session={{session}}
+Content-Type: application/x-www-form-urlencoded
+
+_token={{csrf}}
+
+> {% client.test("302", () => client.assert(response.status === 302)); %}

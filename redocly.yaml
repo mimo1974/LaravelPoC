@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # Redirect-only routes (login, logout) have no 2XX response.
+  operation-2xx-response: off
+  # Plain pages and the health check take no input that could cause a 4XX.
+  operation-4xx-response: off

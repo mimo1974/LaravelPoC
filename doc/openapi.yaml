@@ -1,0 +1,155 @@
+openapi: 3.1.0
+info:
+  title: LPoc
+  version: 0.1.0
+  description: >-
+    Browser-facing routes of the app. This is not a JSON API: responses are HTML pages
+    or redirects, and authentication uses a session cookie. Source: routes/web.php.
+servers:
+  - url: https://localhost:8000
+    description: Local development (Caddy)
+security: []
+tags:
+  - name: pages
+    description: Blade pages
+  - name: auth
+    description: OAuth2 login and logout
+  - name: ops
+    description: Operations
+
+paths:
+  /:
+    get:
+      tags: [pages]
+      operationId: home
+      summary: Landing page with the login links
+      responses:
+        '200':
+          $ref: '#/components/responses/Html'
+
+  /auth/{provider}/redirect:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    get:
+      tags: [auth]
+      operationId: authRedirect
+      summary: Start the OAuth2 authorization code flow
+      responses:
+        '302':
+          description: Redirect to the provider's authorization page.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        '404':
+          $ref: '#/components/responses/UnknownProvider'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/{provider}/callback:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    get:
+      tags: [auth]
+      operationId: authCallback
+      summary: Finish login after the provider redirects back
+      description: >-
+        Creates the user on first login and queues a welcome mail if the provider returned
+        an email address. Accounts are not linked across providers.
+      parameters:
+        - name: code
+          in: query
+          description: Authorization code, present on success.
+          schema: { type: string }
+        - name: state
+          in: query
+          description: Must match the value stored in the session by the redirect route.
+          schema: { type: string }
+        - name: error
+          in: query
+          description: Set by the provider on failure, for example access_denied.
+          schema: { type: string }
+      responses:
+        '302':
+          description: >-
+            Success: redirect to the originally requested page, else /dashboard.
+            Failure (error parameter, invalid state, provider error): redirect to /
+            with a flash error message.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        '404':
+          $ref: '#/components/responses/UnknownProvider'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /dashboard:
+    get:
+      tags: [pages]
+      operationId: dashboard
+      summary: Page for the logged-in user
+      security:
+        - session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Html'
+        '302':
+          description: Not logged in, redirect to /.
+
+  /logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the session
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_token]
+              properties:
+                _token: { type: string, description: CSRF token from the page form. }
+      responses:
+        '302':
+          description: Redirect to /.
+        '419':
+          description: CSRF token missing or expired.
+
+  /up:
+    get:
+      tags: [ops]
+      operationId: health
+      summary: Laravel health check
+      responses:
+        '200':
+          $ref: '#/components/responses/Html'
+        '500':
+          description: The application failed to boot or a health listener failed.
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: laravel-session
+      description: Set after a successful callback. The name follows APP_NAME.
+  parameters:
+    Provider:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [google, github, facebook]
+  responses:
+    Html:
+      description: HTML page.
+      content:
+        text/html:
+          schema: { type: string }
+    UnknownProvider:
+      description: Provider is not one of the allowed values.
+    TooManyRequests:
+      description: More than 10 requests per minute.

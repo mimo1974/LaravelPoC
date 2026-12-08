@@ -20,7 +20,7 @@ use Throwable;
 
 class SocialAuthController extends Controller
 {
-    public const PROVIDERS = ['google' => 'Google', 'github' => 'GitHub', 'facebook' => 'Facebook'];
+    public const array PROVIDERS = ['google' => 'Google', 'github' => 'GitHub', 'facebook' => 'Facebook'];
 
     public function redirect(string $provider): SymfonyRedirectResponse
     {
@@ -58,7 +58,7 @@ class SocialAuthController extends Controller
 
     private function findOrCreateUser(string $provider, ProviderUser $providerUser): User
     {
-        $identity = ['provider' => $provider, 'provider_user_id' => (string) $providerUser->getId()];
+        $identity = ['provider' => $provider, 'provider_user_id' => $providerUser->getId()];
         $existing = fn (): ?User => SocialAccount::where($identity)->first()?->user;
 
         if ($user = $existing()) {
